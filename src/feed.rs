@@ -20,7 +20,8 @@ use crate::person::Person;
 use crate::text::Text;
 use crate::toxml::{ToXml, WriterExt};
 use crate::util::{
-    atom_datetime, atom_text, attr_value, decode, default_fixed_datetime, skip, FixedDateTime,
+    atom_datetime, atom_text, attr_value, decode, default_fixed_datetime, skip, to_rfc3339,
+    FixedDateTime,
 };
 
 /// Various options which control XML writer
@@ -59,6 +60,7 @@ pub struct Feed {
     /// A universally unique and permanent URI.
     pub id: String,
     /// The last time the feed was modified in a significant way.
+    #[cfg_attr(feature = "serde", serde(with = "crate::util::serde_rfc3339"))]
     pub updated: FixedDateTime,
     /// The authors of the feed.
     #[cfg_attr(feature = "builders", builder(setter(each = "author")))]
@@ -278,11 +280,11 @@ impl Feed {
     /// ```
     /// use atom_syndication::Feed;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut feed = Feed::default();
-    /// feed.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
-    /// assert_eq!(feed.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    /// feed.set_updated("2017-06-03T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
+    /// assert_eq!(to_rfc3339(feed.updated()), "2017-06-03T15:15:44-05:00");
     /// ```
     pub fn updated(&self) -> &FixedDateTime {
         &self.updated
@@ -295,10 +297,10 @@ impl Feed {
     /// ```
     /// use atom_syndication::Feed;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut feed = Feed::default();
-    /// feed.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
+    /// feed.set_updated("2017-06-03T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
     /// ```
     pub fn set_updated<V>(&mut self, updated: V)
     where
@@ -795,7 +797,7 @@ impl ToXml for Feed {
             .map_err(XmlError::new)?;
         writer.write_object_named(&self.title, "title")?;
         writer.write_text_element("id", &self.id)?;
-        writer.write_text_element("updated", &self.updated.to_rfc3339())?;
+        writer.write_text_element("updated", &to_rfc3339(&self.updated))?;
         writer.write_objects_named(&self.authors, "author")?;
         writer.write_objects(&self.categories)?;
         writer.write_objects_named(&self.contributors, "contributor")?;
