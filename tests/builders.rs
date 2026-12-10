@@ -2,7 +2,6 @@
 
 use atom_syndication::extension::*;
 use atom_syndication::*;
-use std::str::FromStr;
 
 fn join_lines(text: &str) -> String {
     text.lines().map(|line| line.trim()).collect()
@@ -19,7 +18,11 @@ fn test_builders() {
         .title("Feed Title")
         .subtitle(Text::plain("Feed subtitle"))
         .id("urn:uuid:60a76c80-d399-11d9-b91C-0003939e0af6")
-        .updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap())
+        .updated(
+            "2017-06-03T15:15:44-05:00[-05:00]"
+                .parse::<FixedDateTime>()
+                .unwrap(),
+        )
         .icon("http://example.com/icon.png".to_string())
         .logo("http://example.com/logo.png".to_string())
         .rights(TextBuilder::default().value("© 2017 John Doe").build())
@@ -44,7 +47,11 @@ fn test_builders() {
             EntryBuilder::default()
                 .title("Entry Title")
                 .id("http://example.com/article/1")
-                .updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap())
+                .updated(
+                    "2017-06-03T15:15:44-05:00[-05:00]"
+                        .parse::<FixedDateTime>()
+                        .unwrap(),
+                )
                 .authors(does.clone())
                 .category(CategoryBuilder::default().term("technology").build())
                 .category(CategoryBuilder::default().term("podcast").build())
@@ -61,7 +68,11 @@ fn test_builders() {
                         .length("1000".to_string())
                         .build(),
                 ])
-                .published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00").unwrap())
+                .published(
+                    "2017-06-01T15:15:44-05:00[-05:00]"
+                        .parse::<FixedDateTime>()
+                        .unwrap(),
+                )
                 .summary(Text::plain("Entry summary"))
                 .rights(Text::plain("© 2017 John Doe"))
                 .content(
@@ -73,7 +84,11 @@ fn test_builders() {
                     SourceBuilder::default()
                         .title("Entry Title")
                         .id("http://source.example.com/content/article/1")
-                        .updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap())
+                        .updated(
+                            "2017-06-03T15:15:44-05:00[-05:00]"
+                                .parse::<FixedDateTime>()
+                                .unwrap(),
+                        )
                         .build(),
                 )
                 .extension(

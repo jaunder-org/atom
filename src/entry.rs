@@ -21,7 +21,9 @@ use crate::person::Person;
 use crate::source::Source;
 use crate::text::Text;
 use crate::toxml::{ToXml, WriterExt};
-use crate::util::{atom_datetime, atom_text, decode, default_fixed_datetime, skip, FixedDateTime};
+use crate::util::{
+    atom_datetime, atom_text, decode, default_fixed_datetime, skip, to_rfc3339, FixedDateTime,
+};
 
 /// Represents an entry in an Atom feed
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
@@ -41,6 +43,7 @@ pub struct Entry {
     /// A universally unique and permanent URI.
     pub id: String,
     /// The last time the entry was modified.
+    #[cfg_attr(feature = "serde", serde(with = "crate::util::serde_rfc3339"))]
     pub updated: FixedDateTime,
     /// The authors of the feed.
     #[cfg_attr(feature = "builders", builder(setter(each = "author")))]
@@ -55,6 +58,7 @@ pub struct Entry {
     #[cfg_attr(feature = "builders", builder(setter(each = "link")))]
     pub links: Vec<Link>,
     /// The time of the initial creation or first availability of the entry.
+    #[cfg_attr(feature = "serde", serde(with = "crate::util::serde_rfc3339::option"))]
     pub published: Option<FixedDateTime>,
     /// Information about rights held in and over the entry.
     pub rights: Option<Text>,
@@ -141,11 +145,11 @@ impl Entry {
     /// ```
     /// use atom_syndication::Entry;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
-    /// assert_eq!(entry.updated().to_rfc3339(), "2017-06-03T15:15:44-05:00");
+    /// entry.set_updated("2017-06-03T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
+    /// assert_eq!(to_rfc3339(entry.updated()), "2017-06-03T15:15:44-05:00");
     /// ```
     pub fn updated(&self) -> &FixedDateTime {
         &self.updated
@@ -158,10 +162,10 @@ impl Entry {
     /// ```
     /// use atom_syndication::Entry;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_updated(FixedDateTime::from_str("2017-06-03T15:15:44-05:00").unwrap());
+    /// entry.set_updated("2017-06-03T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
     /// ```
     pub fn set_updated<V>(&mut self, updated: V)
     where
@@ -305,11 +309,11 @@ impl Entry {
     /// ```
     /// use atom_syndication::Entry;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00").unwrap());
-    /// assert_eq!(entry.published().map(|x|x.to_rfc3339()), Some("2017-06-01T15:15:44-05:00".to_string()));
+    /// entry.set_published("2017-06-01T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
+    /// assert_eq!(entry.published().map(to_rfc3339), Some("2017-06-01T15:15:44-05:00".to_string()));
     /// ```
     pub fn published(&self) -> Option<&FixedDateTime> {
         self.published.as_ref()
@@ -322,10 +326,10 @@ impl Entry {
     /// ```
     /// use atom_syndication::Entry;
     /// use atom_syndication::FixedDateTime;
-    /// use std::str::FromStr;
+    /// use atom_syndication::to_rfc3339;
     ///
     /// let mut entry = Entry::default();
-    /// entry.set_published(FixedDateTime::from_str("2017-06-01T15:15:44-05:00").unwrap());
+    /// entry.set_published("2017-06-01T15:15:44-05:00[-05:00]".parse::<FixedDateTime>().unwrap());
     /// ```
     pub fn set_published<V>(&mut self, published: V)
     where
@@ -634,14 +638,14 @@ impl Entry {
             .map_err(XmlError::new)?;
         writer.write_object_named(&self.title, "title")?;
         writer.write_text_element("id", &self.id)?;
-        writer.write_text_element("updated", &self.updated.to_rfc3339())?;
+        writer.write_text_element("updated", &to_rfc3339(&self.updated))?;
         writer.write_objects_named(&self.authors, "author")?;
         writer.write_objects(&self.categories)?;
         writer.write_objects_named(&self.contributors, "contributor")?;
         writer.write_objects(&self.links)?;
 
         if let Some(ref published) = self.published {
-            writer.write_text_element("published", &published.to_rfc3339())?;
+            writer.write_text_element("published", &to_rfc3339(published))?;
         }
 
         if let Some(ref rights) = self.rights {

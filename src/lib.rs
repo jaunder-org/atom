@@ -97,4 +97,4 @@ pub use crate::source::SourceBuilder;
 #[cfg(feature = "builders")]
 pub use crate::text::TextBuilder;
 pub use crate::text::{Text, TextType};
-pub use crate::util::FixedDateTime;
+pub use crate::util::{to_rfc3339, FixedDateTime};

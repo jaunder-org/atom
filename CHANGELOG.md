@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Breaking:** Replace `chrono` with `jiff`. `FixedDateTime` is now an alias of `jiff::ZonedDateTime`, and dates are parsed by the `jiff` port of `diligent-date-parser`. Dates are written exactly as before: RFC 3339 with a numeric offset (`+00:00` for UTC) and 0, 3, 6 or 9 fractional digits. The `with-serde` representation is also unchanged. The minimum supported Rust version is now 1.85.
+- `diligent-date-parser` is a git dependency on its `jiff` port (rust-syndication/diligent-date-parser#10) until that is released, so this crate cannot be published to crates.io until then.
+
+### Migration from chrono
+
+- Format a date the way Atom writes it with `atom_syndication::to_rfc3339(&datetime)` instead of `datetime.to_rfc3339()`.
+- `FixedDateTime::from_str("2017-06-03T15:15:44-05:00")` still compiles but now fails at runtime, because `jiff::ZonedDateTime` requires a time zone annotation. Use `"2017-06-03T15:15:44-05:00[-05:00]".parse::<FixedDateTime>()`, or build the value with `jiff::civil::date(…).at(…).to_zoned_datetime(…)`.
+
 ## 0.13.0 - 2026-09-01
 
 - **Breaking:** Replace lossy extension maps with namespace-aware recursive extension trees. Extensions now preserve qualified attributes, duplicate children, and ordered mixed content.
