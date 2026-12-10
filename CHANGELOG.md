@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Breaking:** Replace `chrono` with `jiff`. `FixedDateTime` is now an alias of `jiff::ZonedDateTime`, and dates are parsed by the `jiff` port of `diligent-date-parser`. Dates are written exactly as before: RFC 3339 with a numeric offset (`+00:00` for UTC) and 0, 3, 6 or 9 fractional digits. The `with-serde` representation is also unchanged. The minimum supported Rust version is now 1.85.
+- `diligent-date-parser` is a git dependency on its `jiff` port (rust-syndication/diligent-date-parser#10) until that is released, so this crate cannot be published to crates.io until then.
 
 ### Migration from chrono
 

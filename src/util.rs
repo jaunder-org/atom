@@ -13,7 +13,9 @@ use jiff::fmt::temporal::DateTimePrinter;
 
 /// Alias of [`jiff::ZonedDateTime`], the type of every Atom date construct.
 ///
-/// Parsed values keep the offset they were written with.
+/// Parsed values keep the offset they were written with. The name dates from
+/// the earlier chrono `DateTime<FixedOffset>` representation; a value may carry
+/// any time zone, but Atom text only ever records its offset.
 pub type FixedDateTime = jiff::ZonedDateTime;
 
 pub fn default_fixed_datetime() -> FixedDateTime {
@@ -37,12 +39,13 @@ pub fn default_fixed_datetime() -> FixedDateTime {
 /// assert_eq!(to_rfc3339(&datetime), "2017-06-03T15:15:44.500-05:00");
 /// ```
 pub fn to_rfc3339(datetime: &FixedDateTime) -> String {
-    printer(datetime).timestamp_with_offset_to_string(&datetime.timestamp(), datetime.offset())
+    auto_si_printer(datetime)
+        .timestamp_with_offset_to_string(&datetime.timestamp(), datetime.offset())
 }
 
-// Fractional digits are chosen as earlier (chrono-based) releases did, so the
-// text these dates are written as does not change.
-fn printer(datetime: &FixedDateTime) -> DateTimePrinter {
+// Matches chrono's `SecondsFormat::AutoSi`: the fewest of 0, 3, 6 or 9
+// fractional digits that represent the value exactly.
+fn auto_si_printer(datetime: &FixedDateTime) -> DateTimePrinter {
     let nanosecond = datetime.subsec_nanosecond();
     let precision = if nanosecond == 0 {
         0
@@ -56,18 +59,18 @@ fn printer(datetime: &FixedDateTime) -> DateTimePrinter {
     DateTimePrinter::new().precision(Some(precision))
 }
 
-/// Serde representation of a date: an RFC 3339 string, as earlier
-/// (chrono-based) releases wrote it, with UTC written as `Z`.
+/// Serde representation of a date: an RFC 3339 string in chrono's serde form,
+/// with UTC written as `Z`.
 #[cfg(feature = "serde")]
 pub(crate) mod serde_rfc3339 {
-    use super::{printer, FixedDateTime};
+    use super::{auto_si_printer, FixedDateTime};
     use jiff::fmt::temporal::Pieces;
     use jiff::tz::Offset;
-    use serde::{de::Error as _, Deserialize, Deserializer, Serializer};
+    use serde::{Deserialize, Deserializer, Serializer};
 
     pub(crate) fn format(datetime: &FixedDateTime) -> String {
         let timestamp = datetime.timestamp();
-        let printer = printer(datetime);
+        let printer = auto_si_printer(datetime);
         if datetime.offset() == Offset::UTC {
             printer.timestamp_to_string(&timestamp)
         } else {
@@ -82,6 +85,10 @@ pub(crate) mod serde_rfc3339 {
         datetime.to_zoned_datetime(offset.to_time_zone()).ok()
     }
 
+    fn parse_or_error<E: serde::de::Error>(text: &str) -> Result<FixedDateTime, E> {
+        parse(text).ok_or_else(|| E::custom(format_args!("invalid RFC 3339 date: {text}")))
+    }
+
     pub(crate) fn serialize<S: Serializer>(
         datetime: &FixedDateTime,
         serializer: S,
@@ -92,13 +99,12 @@ pub(crate) mod serde_rfc3339 {
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<FixedDateTime, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        parse(&text).ok_or_else(|| D::Error::custom(format_args!("invalid RFC 3339 date: {text}")))
+        parse_or_error(&String::deserialize(deserializer)?)
     }
 
     pub(crate) mod option {
-        use super::{format, parse, FixedDateTime};
-        use serde::{de::Error as _, Deserialize, Deserializer, Serializer};
+        use super::{format, parse_or_error, FixedDateTime};
+        use serde::{Deserialize, Deserializer, Serializer};
 
         pub(crate) fn serialize<S: Serializer>(
             datetime: &Option<FixedDateTime>,
@@ -114,11 +120,7 @@ pub(crate) mod serde_rfc3339 {
             deserializer: D,
         ) -> Result<Option<FixedDateTime>, D::Error> {
             Option::<String>::deserialize(deserializer)?
-                .map(|text| {
-                    parse(&text).ok_or_else(|| {
-                        D::Error::custom(format_args!("invalid RFC 3339 date: {text}"))
-                    })
-                })
+                .map(|text| parse_or_error(&text))
                 .transpose()
         }
     }
